@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سكريبت — ليه إعلانك بيتحرق؟</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0d0d0d; font-family: 'Cairo', sans-serif; padding: 20px 16px 80px; color: #e0e0e0; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding: 0 2px; }
+  .top-bar .title { font-size: 17px; font-weight: 900; color: #fff; line-height: 1.4; }
+  .top-bar .meta { font-size: 11px; color: #555; font-weight: 600; text-align: left; white-space: nowrap; margin-right: 10px; }
+  .progress-wrap { margin-bottom: 22px; }
+  .progress-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .progress-label { font-size: 11px; color: #444; font-weight: 700; }
+  .progress-pct { font-size: 11px; color: #e8ff00; font-weight: 900; }
+  .progress-bar { height: 3px; background: #1e1e1e; border-radius: 10px; overflow: hidden; }
+  .progress-inner { height: 100%; width: 0%; background: linear-gradient(90deg, #e8ff00, #aacc00); border-radius: 10px; transition: width 0.4s ease; }
+  .scene { background: #141414; border: 1px solid #1e1e1e; border-radius: 16px; margin-bottom: 12px; overflow: hidden; transition: border-color 0.25s, opacity 0.25s; }
+  .scene.active { border-color: #e8ff00; }
+  .scene.done { opacity: 0.4; border-color: #1a1a1a; }
+  .scene-header { padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; gap: 10px; }
+  .scene-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .scene-tag { font-size: 10px; font-weight: 900; letter-spacing: 0.8px; padding: 3px 9px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; }
+  .tag-hook { background: #ff3b3b22; color: #ff5555; }
+  .tag-scene { background: #3b8cff22; color: #5599ff; }
+  .tag-break { background: #ff990022; color: #ffaa33; }
+  .tag-apply { background: #00e5a022; color: #00e5a0; }
+  .tag-outro { background: #9b59ff22; color: #bb88ff; }
+  .scene-title { font-size: 13px; font-weight: 700; color: #bbb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scene-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .scene-time { font-size: 10px; color: #3a3a3a; font-weight: 700; direction: ltr; }
+  .scene-arrow { font-size: 10px; color: #3a3a3a; transition: transform 0.2s; }
+  .scene.open .scene-arrow { transform: rotate(180deg); }
+  .scene-body { display: none; padding: 4px 16px 16px; border-top: 1px solid #1e1e1e; }
+  .scene.open .scene-body { display: block; }
+  .lines { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+  .line { display: flex; gap: 10px; align-items: flex-start; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #2a2a2a; margin-top: 8px; flex-shrink: 0; transition: background 0.2s; }
+  .scene.active .dot { background: #e8ff00; }
+  .txt { font-size: 14px; line-height: 1.85; color: #d5d5d5; font-weight: 600; }
+  .txt.pause { color: #3a3a3a; font-size: 12px; font-style: italic; font-weight: 400; }
+  .hl { color: #e8ff00; font-weight: 900; }
+  .funny { color: #ffaa33; font-weight: 700; }
+  .en-block { display: block; direction: ltr; text-align: left; background: #1a1a00; border: 1px solid #e8ff0033; border-radius: 8px; padding: 7px 12px; margin-top: 8px; font-size: 12px; font-weight: 700; color: #e8ff00; letter-spacing: 0.3px; line-height: 1.5; }
+  .quote-block { display: block; direction: ltr; text-align: left; background: #161622; border-right: 3px solid #5599ff; border-radius: 0 8px 8px 0; padding: 10px 14px; margin-top: 10px; font-size: 12px; font-style: italic; color: #8899cc; font-weight: 400; line-height: 1.7; }
+  .quote-block .book-ref { display: block; font-size: 10px; color: #445; margin-top: 5px; font-style: normal; font-weight: 700; }
+  .stat { display: inline-block; background: #1e0000; border: 1px solid #ff555533; color: #ff7777; font-size: 13px; font-weight: 900; padding: 4px 12px; border-radius: 20px; margin: 4px 0; direction: ltr; }
+  .bottom-nav { position: fixed; bottom: 0; right: 0; left: 0; background: #0f0f0f; border-top: 1px solid #1e1e1e; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  .btn { flex: 1; padding: 11px; border-radius: 12px; font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 900; cursor: pointer; border: none; transition: opacity 0.2s; }
+  .btn:disabled { opacity: 0.25; cursor: default; }
+  .btn-prev { background: #1e1e1e; color: #777; }
+  .btn-next { background: #e8ff00; color: #0a0a0a; }
+  .scene-counter { font-size: 12px; color: #444; font-weight: 700; min-width: 44px; text-align: center; }
+  .author { display: flex; justify-content: space-between; align-items: center; background: #111; border-radius: 12px; padding: 10px 16px; margin-top: 20px; }
+  .author .name { font-size: 13px; font-weight: 700; color: #444; }
+  .author .name span { color: #e8ff00; }
+  .author .num { font-size: 12px; font-weight: 700; color: #333; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title">ليه إعلانك بيتحرق؟ 🔥</div>
+  <div class="meta">YouTube / TikTok<br>~5 دقايق</div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-info">
+    <span class="progress-label" id="progressLabel">Scene 1 من 8</span>
+    <span class="progress-pct" id="progressPct">13%</span>
+  </div>
+  <div class="progress-bar"><div class="progress-inner" id="progressInner" style="width:13%"></div></div>
+</div>
+
+<div id="scenesWrap">
+
+  <div class="scene" data-index="0">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-hook">Hook</div><div class="scene-title">البداية — الصدمة</div></div>
+      <div class="scene-right"><div class="scene-time">ث 0←15</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">في إعلان اتعمل بـ <span class="hl">٥٠ ألف جنيه.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">تصوير. مونتاج. موسيقى. كل حاجة.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">النتيجة؟ الناس scrolled فوقيه.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ نظرة للكاميرا ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">مش لأن الإعلان وحش — لأن دماغ محمد <span class="hl">اتعلم إنه يتجاهلك.</span> <span class="funny">😂</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scene" data-index="1">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-scene">Scene 1</div><div class="scene-title">أول إعلان على الإنترنت</div></div>
+      <div class="scene-right"><div class="scene-time">ث 15←50</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">في سنة <span class="hl">١٩٩٤</span> — ظهر أول Banner Ad في تاريخ الإنترنت.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">كان بيقول: <span class="funny">"Have you ever clicked your mouse right here?"</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">نسبة الـ Click كانت: <span class="stat">44%</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">يعني كل ثاني واحد شافه — ضغط عليه.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة تانية ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">دلوقتي؟ نفس النوع من الإعلانات: <span class="stat">0.1%</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">من كل <span class="hl">١٠٠٠ واحد</span> — واحد بس بيضغط.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ نظرة للكاميرا — إيه اللي حصل؟ ]</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scene" data-index="2">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-scene">Scene 2</div><div class="scene-title">البراين بيحميك</div></div>
+      <div class="scene-right"><div class="scene-time">ث 50←100</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">فيه ظاهرة اتكتشفت سنة ١٩٩٨ — باحثين قعدوا يتابعوا عيون ناس وهي بتتصفح.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">النتيجة: الناس بتتجنب أي حاجة شكلها زي إعلان — <span class="hl">أوتوماتيك. من غير ما يفكروا.</span></div></div>
+        <span class="en-block">Banner Blindness — 1998 Research</span>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">زي ما إنت في الأوتوبيس — بتبص في موبايلك وفيه ٤ لافتات على جنبك. <span class="funny">مش شايف واحدة. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">ده مش ضعف انتباه. ده <span class="hl">دماغك بيحميك</span> من الضوضاء.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scene" data-index="3">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-break">Comic Break</div><div class="scene-title">هدوم السيكيوريتي 😂</div></div>
+      <div class="scene-right"><div class="scene-time">ث 100←120</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">الناس مش بتتجاهل إعلانك لأنه وحش.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">بتتجاهله لأنه <span class="hl">بيشبه كل الإعلانات التانية.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ نظرة للكاميرا ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">زي ما لو لبست هدوم السيكيوريتي — هتعدي من أي مكان من غير ما حد يوقفك. 😂</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scene" data-index="4">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-scene">Scene 3</div><div class="scene-title">لما الإعلان يبقى عدو 😂</div></div>
+      <div class="scene-right"><div class="scene-time">ث 120←170</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt">في مشكلة تانية — إنت شايف نفس الإعلان ٥ مرات:</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">أول مرة:</span> "أيوه ممكن."</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">تاني مرة:</span> "لسه شايفه."</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">تالت مرة:</span> "ماشي."</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">رابع مرة:</span> "بقى كتير."</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">خامس مرة: "ده بيزعقني." 😂</span></div></div>
+        <span class="en-block">Ad Fatigue — Frequency Metric</span>
+        <div class="line"><div class="dot"></div><div class="txt pause">[ وقفة ]</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">الـ Frequency فوق <span class="hl">٣</span> — إعلانك بدأ يتحرق.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">الـ Frequency وصل ٧ — إعلانك بقى عدو للناس. 😂</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scene" data-index="5">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-scene">Scene 4</div><div class="scene-title">Seth Godin وجملة محدش سمعها</div></div>
+      <div class="scene-right"><div class="scene-time">ث 170←220</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">Seth Godin</span> — في سنة ١٩٩٩ — قال جملة لحد دلوقتي محدش سمعها:</div></div>
+        <div class="line"><div class="dot"></div>
+          <div class="txt"><span class="quote-block">"Interruption marketing is dead. The future is about earning attention, not demanding it."<span class="book-ref">📖 Permission Marketing — Seth Godin, 1999</span></span></div>
+        </div>
+        <div class="line"><div class="dot"></div><div class="txt">الإعلانات القديمة كانت شغلتها إنها <span class="hl">تقاطعك.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">إنت بتتكلم مع حد — إعلان. إنت بتتفرج — إعلان. إنت بتتنفس — إعلان. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">الناس زهقت. دلوقتي اللي بيشتغل هو اللي <span class="hl">يستاهل</span> الانتباه.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scene" data-index="6">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-apply">تطبيق</div><div class="scene-title">طب أعمل إيه؟</div></div>
+      <div class="scene-right"><div class="scene-time">ث 220←270</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">أولاً — كسر التوقع.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">ابدأ بسؤال. بموقف. بجملة غريبة. أي حاجة تخليه يوقف.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">تانياً — غيّر الـ Creative بانتظام.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">نفس الرسالة — وجه تاني. <span class="funny">العين اتعودت عليك. فاجئها. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">تالتاً — الـ Context مهم.</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt">إعلانك على TikTok لازم يشبه TikTok. <span class="funny">لو ظاهر إنه إعلان من أول ثانية — خلاص. اتحرق. 😂</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scene" data-index="7">
+    <div class="scene-header" onclick="toggle(this)">
+      <div class="scene-left"><div class="scene-tag tag-outro">Outro</div><div class="scene-title">الخلاصة + CTA</div></div>
+      <div class="scene-right"><div class="scene-time">ث 270←300</div><div class="scene-arrow">▼</div></div>
+    </div>
+    <div class="scene-body">
+      <div class="lines">
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">Howard Gossage</span> قال:</div></div>
+        <div class="line"><div class="dot"></div>
+          <div class="txt"><span class="quote-block">"Nobody reads ads. People read what interests them — and sometimes it's an ad."<span class="book-ref">📖 Howard Luck Gossage</span></span></div>
+        </div>
+        <div class="line"><div class="dot"></div><div class="txt">مش المشكلة في الإعلان. المشكلة إنك <span class="hl">بتفكر فيه كإعلان</span> من الأول.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt">فكّر فيه كـ محتوى — بس بهدف.</div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="funny">والفلوس اللي بتتحرق دي — ممكن تنقذ بعضها. 😂</span></div></div>
+        <div class="line"><div class="dot"></div><div class="txt"><span class="hl">فولو — والفيديو الجاي: ليه الزبون بيقول "هفكر" وميرجعش.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="author">
+  <div class="name">أحمد <span>سمير</span></div>
+  <div class="num">Script #04</div>
+</div>
+
+<div style="height:68px"></div>
+
+<div class="bottom-nav">
+  <button class="btn btn-prev" id="btnPrev" onclick="nav(-1)" disabled>السابق</button>
+  <div class="scene-counter" id="counter">1 / 8</div>
+  <button class="btn btn-next" id="btnNext" onclick="nav(1)">التالي ▼</button>
+</div>
+
+<script>
+  const scenes = document.querySelectorAll('.scene');
+  const total = scenes.length;
+  let cur = 0;
+
+  function render() {
+    scenes.forEach((s, i) => {
+      s.classList.remove('active', 'done', 'open');
+      if (i < cur) s.classList.add('done');
+      if (i === cur) s.classList.add('active', 'open');
+    });
+    const pct = Math.round(((cur + 1) / total) * 100);
+    document.getElementById('progressInner').style.width = pct + '%';
+    document.getElementById('progressPct').textContent = pct + '%';
+    document.getElementById('progressLabel').textContent = 'Scene ' + (cur + 1) + ' من ' + total;
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + total;
+    document.getElementById('btnPrev').disabled = cur === 0;
+    document.getElementById('btnNext').disabled = cur === total - 1;
+    document.getElementById('btnNext').textContent = cur === total - 1 ? '✓ خلصنا' : 'التالي ▼';
+    scenes[cur].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function nav(dir) {
+    cur = Math.max(0, Math.min(total - 1, cur + dir));
+    render();
+  }
+
+  function toggle(header) {
+    const s = header.closest('.scene');
+    s.classList.toggle('open');
+  }
+
+  render();
+</script>
+</body>
+</html>
